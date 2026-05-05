@@ -1,0 +1,72 @@
+# Web Framework
+fastapi
+uvicorn[standard]
+python-socketio
+python-multipart
+
+# Database
+asyncpg
+sqlalchemy[asyncio]
+alembic
+psycopg2-binary
+
+# Graph DB
+neo4j
+
+# Vector Store
+qdrant-client
+
+# Cache / Message Bus
+redis
+aiokafka
+
+# Object Storage
+minio
+
+# Auth / Security
+python-jose[cryptography]
+passlib[bcrypt]
+pyotp
+
+# AI / LLM
+anthropic
+langchain
+langchain-anthropic
+langgraph
+
+# Embeddings + NLP
+sentence-transformers
+spacy
+transformers
+torch
+indic-nlp-library
+
+# ML
+xgboost
+scikit-learn
+torch-geometric
+
+# Quantum (Phase 4 — comment out if not needed)
+qiskit
+qiskit-machine-learning
+
+# Data Processing
+pandas
+numpy
+h3
+geopy
+datasketch
+
+# Privacy
+diffprivlib
+
+# HTTP / Scraping
+httpx
+beautifulsoup4
+lxml
+
+# Utilities
+pydantic-settings
+python-dotenv
+tenacity
+celery
