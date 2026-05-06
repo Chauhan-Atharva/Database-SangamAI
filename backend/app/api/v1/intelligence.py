@@ -4,8 +4,8 @@ from typing import Optional, List
 from app.dependencies import require_tier
 from app.rag.pipeline import SangamRAGPipeline
 from app.ml.threat_model import ThreatPredictor
-from app.graph.client import get_neo4j_session
-from app.services.vector_store import VectorStoreService
+from app.graph.client import SovereignGraphClient
+from app.saf import SAFContext
 from app.models.api_schemas import (
     RAGRequest, RAGResponse,
     HeatmapResponse, GraphNeighborsResponse,
@@ -49,11 +49,13 @@ async def analyst_rag_query(
     Runs full multi-agent RAG pipeline.
     Set turbo=true to also run quantum kernel analysis.
     """
+    saf_context = SAFContext.from_user(user, purpose_code="INTELLIGENCE_RAG", endpoint="/api/v1/intel/rag")
     response = await rag_pipeline.query(
         question=request.query,
         lang=request.lang,
         turbo=request.turbo,
-        user_tier=user.tier
+        user_tier=user.tier,
+        saf_context=saf_context,
     )
     return response
 
@@ -68,9 +70,24 @@ async def get_graph_neighbors(
     Returns graph neighborhood for an entity.
     Used by the Knowledge Graph Explorer component.
     """
+    saf_context = SAFContext.from_user(
+        user,
+        purpose_code="GRAPH_EXPLORATION",
+        endpoint="/api/v1/intel/graph/neighbors",
+    )
+    graph = await SovereignGraphClient().traverse(entity_id, hops, saf_context, entity_types)
     return {
-        "nodes": [{"id": entity_id, "type": "Person", "name": "Target Entity"}],
-        "edges": []
+        "nodes": [
+            {
+                "id": node["id"],
+                "type": node["type"],
+                "name": node["properties"].get("name") or node["properties"].get("title") or node["id"],
+                "riskScore": node["properties"].get("risk_score"),
+                "properties": node["properties"],
+            }
+            for node in graph["nodes"]
+        ],
+        "edges": graph["edges"],
     }
 
 @router.get("/predict/region", response_model=PredictionResponse)

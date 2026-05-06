@@ -10,14 +10,7 @@ sqlalchemy[asyncio]
 alembic
 psycopg2-binary
 
-# Graph DB
-neo4j
-
-# Vector Store
-qdrant-client
-
-# Cache / Message Bus
-redis
+# Sovereign graph/vector/cache use PostgreSQL + in-process services.
 aiokafka
 
 # Object Storage
@@ -27,6 +20,7 @@ minio
 python-jose[cryptography]
 passlib[bcrypt]
 pyotp
+cryptography
 
 # AI / LLM
 anthropic

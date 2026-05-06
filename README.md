@@ -5,6 +5,17 @@
 
 ---
 
+## May 2026 Data Layer Update
+
+This repo now implements the Phase-1 sovereign data layer from
+`SangamAI_DataLayer_Architecture.md`:
+
+- Sangam Access Fabric (SAF) is the mandatory gate for graph, vector, RAG, ingestion, and commercial risk access.
+- The Neo4j graph path has been replaced by PostgreSQL `sg_nodes` / `sg_edges` with recursive traversal and encrypted properties.
+- Sangam Ontology Server (SOS) tables define object types, link types, property metadata, and governed action types.
+- Qdrant and Redis are no longer required for the core backend path; vector metadata and cache behavior are handled in-process/PostgreSQL.
+- Legacy Neo4j/Qdrant/Redis services remain in `docker-compose.yml` behind the `legacy-storage` profile only.
+
 ## What Is BharatSangam AI?
 
 BharatSangam AI ingests structured security datasets (GTD, NCRB, SATP), real-time OSINT (social media + news in 12+ Indian languages), and government records into a **unified knowledge graph**, then applies:

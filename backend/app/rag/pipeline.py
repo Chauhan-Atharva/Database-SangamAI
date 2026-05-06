@@ -2,7 +2,8 @@
 import asyncio
 import anthropic
 from app.config import settings
-from app.graph.client import get_neo4j_session
+from app.graph.client import SovereignGraphClient
+from app.saf import SAFContext
 from app.services.vector_store import VectorStoreService
 from app.nlp.ner import NERPipeline
 from app.models.api_schemas import RAGResponse
@@ -23,20 +24,32 @@ Output format:
 
 class SangamRAGPipeline:
     def __init__(self):
-        self.client = anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+        self.client = (
+            anthropic.AsyncAnthropic(api_key=settings.ANTHROPIC_API_KEY)
+            if settings.ANTHROPIC_API_KEY
+            else None
+        )
         self.vector_store = VectorStoreService()
         self.ner = NERPipeline()
 
     async def query(self, question: str, lang: str = "en",
-                    turbo: bool = False, user_tier: int = 2) -> RAGResponse:
+                    turbo: bool = False, user_tier: int = 2,
+                    saf_context: SAFContext | None = None) -> RAGResponse:
+        saf_context = saf_context or SAFContext(
+            user_id="system",
+            tier=user_tier,
+            clearance_level=user_tier,
+            purpose_code="INTELLIGENCE_RAG",
+            session_id="rag-system",
+        )
 
         # Step 1: Classify query
         query_type = self._classify_query(question)
 
         # Step 2: Parallel retrieval from graph + vector store
         graph_ctx, vector_ctx = await asyncio.gather(
-            self._retrieve_from_graph(question, query_type),
-            self._retrieve_from_vector(question)
+            self._retrieve_from_graph(question, query_type, saf_context),
+            self._retrieve_from_vector(question, saf_context)
         )
 
         # Step 3: Merge and rank context (max 4000 tokens)
@@ -46,13 +59,17 @@ class SangamRAGPipeline:
         messages = [
             {"role": "user", "content": f"CONTEXT:\n{context}\n\nQUESTION: {question}"}
         ]
-        response = await self.client.messages.create(
-            model=settings.ANTHROPIC_MODEL,
-            max_tokens=2048,
-            system=SYSTEM_PROMPT,
-            messages=messages
-        )
-        answer_text = response.content[0].text
+        if settings.ANTHROPIC_API_KEY:
+            assert self.client is not None
+            response = await self.client.messages.create(
+                model=settings.ANTHROPIC_MODEL,
+                max_tokens=2048,
+                system=SYSTEM_PROMPT,
+                messages=messages
+            )
+            answer_text = response.content[0].text
+        else:
+            answer_text = "Insufficient data in knowledge base for this query."
 
         # Step 5: Extract citations + validate (reflection)
         citations = self._extract_citations(answer_text, context)
@@ -84,21 +101,28 @@ class SangamRAGPipeline:
             return "governance"
         return "factual"
 
-    async def _retrieve_from_graph(self, question: str, query_type: str) -> list:
+    async def _retrieve_from_graph(self, question: str, query_type: str, saf_context: SAFContext) -> list:
         entities = await self.ner.extract(question)
-        async with get_neo4j_session() as session:
-            from app.graph.queries import QUERY_MAP
-            cypher = QUERY_MAP.get(query_type, QUERY_MAP["factual"])
-            result = await session.run(cypher, names=entities.names,
-                                       locations=entities.locations)
-            return await result.data()
+        labels = self._labels_for_query_type(query_type)
+        names = list(dict.fromkeys((entities.names or []) + (entities.locations or [])))
+        return await SovereignGraphClient().search_nodes(names, labels, saf_context, limit=50)
 
-    async def _retrieve_from_vector(self, question: str) -> list:
+    async def _retrieve_from_vector(self, question: str, saf_context: SAFContext) -> list:
         return await self.vector_store.search(
             collection_name="bharatsangam_documents",
             query=question,
-            top_k=10
+            top_k=10,
+            context=saf_context,
         )
+
+    def _labels_for_query_type(self, query_type: str) -> list[str] | None:
+        if query_type == "predictive":
+            return ["Incident", "Location"]
+        if query_type == "governance":
+            return ["Complaint", "Scheme", "Location"]
+        if query_type == "analytical":
+            return ["Actor", "Organization", "Incident"]
+        return None
 
     def _merge_context(self, graph_ctx: list, vector_ctx: list) -> str:
         # Deduplicate, rank by relevance, cap at ~4000 tokens

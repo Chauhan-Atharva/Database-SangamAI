@@ -1,11 +1,12 @@
-# app/services/alert_service.py
-import redis
 import json
-from app.config import settings
+
+from app.services.cache import CacheService
+
 
 class AlertService:
     def __init__(self):
-        self.redis = redis.from_url(settings.REDIS_URL)
+        self.cache = CacheService()
 
-    def publish_alert(self, alert: dict):
-        self.redis.publish("bharatsangam:alerts", json.dumps(alert))
+    async def publish_alert(self, alert: dict):
+        key = f"alert:{alert.get('id', alert.get('timestamp', 'latest'))}"
+        await self.cache.set(key, json.dumps(alert), ttl=3600)

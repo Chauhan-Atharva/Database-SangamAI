@@ -1,5 +1,5 @@
 # app/models/api_schemas.py
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from typing import List, Optional, Any
 
 class RAGRequest(BaseModel):
@@ -8,9 +8,11 @@ class RAGRequest(BaseModel):
     turbo: bool = False
 
 class Citation(BaseModel):
-    sourceId: str
+    model_config = ConfigDict(populate_by_name=True)
+
+    sourceId: str = Field(alias="source_id")
     text: str
-    confidence: float
+    confidence: float = 0.0
 
 class RAGResponse(BaseModel):
     answer: str
@@ -52,6 +54,8 @@ class PredictionResponse(BaseModel):
     risk_score: float
     confidence_interval: List[float]
     top_features: List[dict]
+    model_version: str = "xgb_threat_v2.1"
+    generated_at: Optional[str] = None
 
 class AlertResponse(BaseModel):
     id: str

@@ -7,7 +7,8 @@ import { govtCRMApi } from '@/lib/govtcrm-api'
 import { Eye, EyeOff, AlertCircle, Loader2 } from 'lucide-react'
 
 export default function LoginPage() {
-  const router = useRouter()
+  const router = useRouter()docker compose exec backend python -m app.pipelines.batch.seed_dev_data
+
   const { setUser, setToken, setAuthenticated } = useGovtCRMStore()
 
   const [email, setEmail] = useState('admin@bharatsangam.ai')
@@ -39,12 +40,13 @@ export default function LoginPage() {
       }
 
       // Step 3: Redirect to intelligence dashboard
-      router.push('/govt-crm/dashboard')
-    } catch (err: any) {
-      setError(err.response?.data?.detail || 'Login failed. Please check credentials.')
+      router.push('/govt/dashboard')
+    } catch (err: unknown) {
+      setError( 'Login failed. Please check credentials.')
     } finally {
       setIsLoading(false)
     }
+
   }
 
   return (

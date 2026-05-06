@@ -54,6 +54,7 @@ services:
   neo4j:
     image: neo4j:5-community
     container_name: bharatsangam-neo4j
+    profiles: ["legacy-storage"]
     restart: unless-stopped
     environment:
       NEO4J_AUTH: neo4j/${NEO4J_PASSWORD}
@@ -77,6 +78,7 @@ services:
   qdrant:
     image: qdrant/qdrant:v1.11.3
     container_name: bharatsangam-qdrant
+    profiles: ["legacy-storage"]
     restart: unless-stopped
     volumes:
       - qdrant_data:/qdrant/storage
@@ -93,6 +95,7 @@ services:
   redis:
     image: redis:7-alpine
     container_name: bharatsangam-redis
+    profiles: ["legacy-storage"]
     restart: unless-stopped
     command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
     volumes:
@@ -184,12 +187,6 @@ services:
     <<: *common-env
     depends_on:
       postgres:
-        condition: service_healthy
-      neo4j:
-        condition: service_healthy
-      redis:
-        condition: service_healthy
-      qdrant:
         condition: service_healthy
       kafka:
         condition: service_healthy
